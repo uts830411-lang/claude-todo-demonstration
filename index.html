@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-Do List</title>
+  <style>
+    /* ---------- Colours: change these to restyle the whole app ---------- */
+    :root {
+      --page: #e9eef2;
+      --surface: #ffffff;
+      --ink: #14232e;
+      --muted: #566874;
+      --line: #dbe3e9;
+      --brand: #0f4c5c;       /* header */
+      --accent: #0b7a75;      /* buttons, checkboxes */
+      --on-accent: #ffffff;
+      --highlight: #ffc857;   /* progress bar */
+      --danger: #b3362c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #0e171d;
+        --surface: #16232b;
+        --ink: #e6eef2;
+        --muted: #9db0bc;
+        --line: #273842;
+        --brand: #123f4c;
+        --accent: #4cc3b8;
+        --on-accent: #06201e;
+        --danger: #ff8a7f;
+      }
+    }
+
+    /* ---------- Layout ---------- */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(0px, 5vw, 56px) clamp(0px, 3vw, 24px);
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--ink);
+      font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    main {
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-radius: clamp(0px, 3vw, 20px);
+      overflow: hidden;
+      box-shadow: 0 24px 60px -32px rgba(15, 50, 70, .45);
+    }
+    header { background: var(--brand); color: #fff; padding: 32px 28px 26px; }
+    h1 {
+      margin: 0;
+      font: 700 clamp(2.4rem, 10vw, 3.5rem)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+      letter-spacing: -.03em;
+    }
+    .date { margin: 6px 0 22px; font-size: 1.1rem; opacity: .85; }
+    .status { margin: 0 0 8px; font-size: .95rem; }
+    .progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; }
+    .progress div { height: 100%; width: 0; background: var(--highlight); transition: width .35s ease; }
+
+    .body { padding: 24px 28px 20px; }
+
+    /* ---------- Controls ---------- */
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: none; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    form { display: flex; gap: 10px; }
+    #new-task {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: transparent;
+    }
+    #new-task::placeholder { color: var(--muted); }
+    .add {
+      padding: 0 20px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .add:hover { filter: brightness(1.08); }
+
+    .filters { display: flex; gap: 4px; margin: 20px 0 6px; border-bottom: 1px solid var(--line); }
+    .filters button {
+      padding: 8px 12px;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+      margin-bottom: -1px;
+    }
+    .filters button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+    /* ---------- Task list ---------- */
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    li input[type="checkbox"] {
+      appearance: none;
+      flex: none;
+      width: 24px;
+      height: 24px;
+      margin: 0;
+      border: 2px solid var(--muted);
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+    }
+    li input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+    li input[type="checkbox"]:checked::after {
+      content: "";
+      width: 6px;
+      height: 11px;
+      margin-top: -3px;
+      border: solid var(--on-accent);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    li.done .text { color: var(--muted); text-decoration: line-through; }
+    .edit-box {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: transparent;
+    }
+    .action { flex: none; padding: 4px 6px; border-radius: 6px; font-size: .875rem; color: var(--muted); }
+    .action:hover { color: var(--accent); background: var(--page); }
+    .action.delete:hover { color: var(--danger); }
+
+    .empty { padding: 36px 0; text-align: center; color: var(--muted); }
+
+    footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; min-height: 36px; font-size: .9rem; color: var(--muted); }
+    .link { padding: 4px 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 480px) {
+      header, .body { padding-left: 18px; padding-right: 18px; }
+      li { gap: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="weekday">To-Do List</h1>
+      <p class="date" id="date"></p>
+      <p class="status" id="status" aria-live="polite"></p>
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    </header>
+
+    <div class="body">
+      <form id="add-form">
+        <input id="new-task" type="text" placeholder="What needs doing?" aria-label="New task" maxlength="200" autocomplete="off">
+        <button class="add" type="submit">Add task</button>
+      </form>
+
+      <div class="filters" role="group" aria-label="Show tasks">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="active" aria-pressed="false">Active</button>
+        <button type="button" data-filter="done" aria-pressed="false">Done</button>
+      </div>
+
+      <ul id="list"></ul>
+      <p class="empty" id="empty"></p>
+
+      <footer>
+        <span><span id="message" role="status"></span> <button type="button" class="link" id="undo" hidden>Undo</button></span>
+        <button type="button" class="link" id="clear" hidden>Clear done tasks</button>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    // ---------- Data ----------
+    // Each task looks like: { id: "abc", text: "Buy milk", done: false }
+    const STORAGE_KEY = "todo-tasks";
+    let tasks = load();
+    let filter = "all";
+    let editingId = null;
+    let removed = null;      // what the last delete removed, for Undo
+
+    const $ = (id) => document.getElementById(id);
+
+    // Tasks are saved in this browser only (localStorage).
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(saved)
+          ? saved.filter((t) => t && typeof t.text === "string")
+          : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch {
+        $("message").textContent = "Your browser blocked saving.";
+      }
+    }
+
+    // ---------- Actions ----------
+    function addTask(text) {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      tasks.unshift({ id, text, done: false });
+      if (filter === "done") filter = "all";   // so the new task is visible
+      update();
+    }
+
+    function deleteTasks(shouldDelete, label) {
+      removed = tasks
+        .map((task, index) => ({ task, index }))
+        .filter((entry) => shouldDelete(entry.task));
+      tasks = tasks.filter((task) => !shouldDelete(task));
+      $("message").textContent = label;
+      $("undo").hidden = false;
+      update();
+    }
+
+    function undo() {
+      removed.forEach(({ task, index }) => tasks.splice(index, 0, task));
+      removed = null;
+      $("message").textContent = "";
+      $("undo").hidden = true;
+      update();
+    }
+
+    function finishEdit(task, value) {
+      if (editingId !== task.id) return;
+      editingId = null;
+      if (value.trim()) task.text = value.trim();   // empty text keeps the old one
+      update();
+    }
+
+    // ---------- Drawing the screen ----------
+    function update() {
+      save();
+      render();
+    }
+
+    function element(tag, props) {
+      return Object.assign(document.createElement(tag), props);
+    }
+
+    function taskRow(task) {
+      const li = element("li", { className: task.done ? "done" : "" });
+      li.dataset.id = task.id;
+
+      const box = element("input", { type: "checkbox", checked: task.done });
+      box.setAttribute("aria-label", "Done: " + task.text);
+      box.onchange = () => {
+        task.done = box.checked;
+        update();
+        // keep keyboard users on the same row
+        document.querySelector(`li[data-id="${CSS.escape(task.id)}"] input`)?.focus();
+      };
+      li.append(box);
+
+      if (task.id === editingId) {
+        const input = element("input", { className: "edit-box", value: task.text, maxLength: 200 });
+        input.setAttribute("aria-label", "Edit task");
+        input.onkeydown = (event) => {
+          if (event.key === "Enter" && !event.isComposing) finishEdit(task, input.value);
+          if (event.key === "Escape") finishEdit(task, task.text);
+        };
+        input.onblur = () => setTimeout(() => finishEdit(task, input.value));
+        li.append(input);
+        return li;
+      }
+
+      // textContent (not innerHTML) so typed text can never run as code
+      const text = element("span", { className: "text", textContent: task.text });
+      const startEdit = () => { editingId = task.id; render(); };
+      text.ondblclick = startEdit;
+
+      const edit = element("button", { type: "button", className: "action", textContent: "Edit", onclick: startEdit });
+      edit.setAttribute("aria-label", "Edit: " + task.text);
+
+      const del = element("button", { type: "button", className: "action delete", textContent: "Delete" });
+      del.setAttribute("aria-label", "Delete: " + task.text);
+      del.onclick = () => deleteTasks((t) => t.id === task.id, "Task deleted.");
+
+      li.append(text, edit, del);
+      return li;
+    }
+
+    function render() {
+      const left = tasks.filter((t) => !t.done).length;
+      const done = tasks.length - left;
+      const visible = tasks.filter((t) =>
+        filter === "all" ? true : filter === "done" ? t.done : !t.done);
+
+      $("list").replaceChildren(...visible.map(taskRow));
+      $("list").querySelector(".edit-box")?.focus();
+
+      $("status").textContent =
+        !tasks.length ? "Nothing planned yet" :
+        !left ? "All done" :
+        `${left} ${left === 1 ? "task" : "tasks"} left, ${done} done`;
+      $("bar").style.width = tasks.length ? `${(done / tasks.length) * 100}%` : "0";
+
+      $("empty").hidden = visible.length > 0;
+      $("empty").textContent =
+        !tasks.length ? "Your list is empty. Type a task above to start." :
+        filter === "done" ? "No finished tasks yet. Tick one off and it shows here." :
+        "Nothing left to do.";
+      $("clear").hidden = done === 0;
+
+      document.querySelectorAll("[data-filter]").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.filter === filter);
+      });
+    }
+
+    // ---------- Start ----------
+    $("add-form").onsubmit = (event) => {
+      event.preventDefault();
+      const text = $("new-task").value.trim();
+      if (text) addTask(text);
+      $("new-task").value = "";
+      $("new-task").focus();
+    };
+    document.querySelectorAll("[data-filter]").forEach((button) => {
+      button.onclick = () => { filter = button.dataset.filter; render(); };
+    });
+    $("clear").onclick = () => deleteTasks((t) => t.done, "Done tasks cleared.");
+    $("undo").onclick = undo;
+
+    // Keep two open tabs in step with each other
+    window.addEventListener("storage", () => {
+      tasks = load();
+      removed = null;
+      $("undo").hidden = true;
+      $("message").textContent = "";
+      render();
+    });
+
+    const now = new Date();
+    $("weekday").textContent = now.toLocaleDateString("en-GB", { weekday: "long" });
+    $("date").textContent = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    render();
+  </script>
+</body>
+</html>
